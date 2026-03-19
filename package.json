@@ -1,0 +1,14 @@
+{
+  "name": "telegram-obsidian-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "fs-extra": "^11.3.0",
+    "node-telegram-bot-api": "^0.66.0"
+  }
+}

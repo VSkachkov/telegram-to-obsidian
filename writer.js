@@ -25,7 +25,33 @@ function getMessageText(msg) {
   return text.trim();
 }
 
-function buildNoteMarkdown({ msg, text }) {
+function isEmbeddableInObsidian(filePath) {
+  const ext = path.extname(filePath || '').toLowerCase();
+  return ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.pdf', '.mp3', '.wav', '.ogg', '.m4a', '.mp4', '.mov', '.webm'].includes(ext);
+}
+
+function buildAttachmentSection(attachments) {
+  if (!attachments?.length) return '';
+
+  const lines = [];
+  lines.push('## Attachments');
+  lines.push('');
+
+  for (const a of attachments) {
+    if (!a?.vaultLink) continue;
+    const link = a.vaultLink;
+    if (a.kind === 'photo' || a.kind === 'pdf' || isEmbeddableInObsidian(link)) {
+      lines.push(`![[${link}]]`);
+    } else {
+      lines.push(`[[${link}]]`);
+    }
+  }
+
+  lines.push('');
+  return lines.join('\n');
+}
+
+function buildNoteMarkdown({ msg, text, attachments }) {
   const date = msg?.date ? new Date(msg.date * 1000) : new Date();
   const from = msg?.from;
   const chat = msg?.chat;
@@ -51,10 +77,18 @@ function buildNoteMarkdown({ msg, text }) {
     lines.push(`forward_from_username: ${sanitizeForYaml(forwardFrom?.username || forwardChat?.username || '')}`);
     if (forwardDate) lines.push(`forward_date: ${forwardDate.toISOString()}`);
   }
+  if (attachments?.length) {
+    lines.push(`has_attachments: true`);
+    lines.push(`attachments_count: ${attachments.length}`);
+  }
   lines.push('---');
   lines.push('');
-  lines.push(text);
+  if (text) lines.push(text);
   lines.push('');
+
+  const attachmentSection = buildAttachmentSection(attachments);
+  if (attachmentSection) lines.push(attachmentSection);
+
   return lines.join('\n');
 }
 
@@ -83,7 +117,7 @@ async function prependTransclusion(masterFilePath, noteFilename) {
   await fs.writeFile(masterFilePath, updated, 'utf8');
 }
 
-async function writeTelegramNote({ telegramDir, masterFilePath, msg, text }) {
+async function writeTelegramNote({ telegramDir, masterFilePath, msg, text, attachments }) {
   await fs.ensureDir(telegramDir);
 
   const date = msg?.date ? new Date(msg.date * 1000) : new Date();
@@ -101,7 +135,7 @@ async function writeTelegramNote({ telegramDir, masterFilePath, msg, text }) {
     }
   }
 
-  const md = buildNoteMarkdown({ msg, text });
+  const md = buildNoteMarkdown({ msg, text, attachments });
   await fs.writeFile(fullPath, md, 'utf8');
 
   await prependTransclusion(masterFilePath, filename);
